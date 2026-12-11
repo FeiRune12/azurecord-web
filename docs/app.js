@@ -1968,7 +1968,7 @@
     $('memberToggle').onclick=()=>{view.showMembers=!view.showMembers; renderMemberPanel();}; $('memberClose').onclick=()=>{$('memberPanel').hidden=true;}; $('peopleBtn').onclick=()=>{$('memberPanel').hidden=false;renderMemberPanel();}; $('chatTitleTrigger').onclick=(e)=>{ e.stopPropagation(); if(view.mode==='dm'&&view.dmUserId) openProfilePeek(view.dmUserId,e.currentTarget); };
     $('profilePeekClose').onclick=()=>{selectedProfile=null;view.showProfile=false;$('profilePeek').hidden=true;$('profilePeek').style.left='';$('profilePeek').style.top='';}; $('clearDmBtn').onclick=clearDm; $('newLolaChatBtn').onclick=()=>startNewLolaChat();
     $('voiceBtn').onclick=()=>startDmCall('voice'); $('videoBtn').onclick=()=>startDmCall('video'); $('screenBtn').onclick=()=>activeCall?toggleCallScreen():startDmCall('screen'); $('searchBtn').onclick=openChannelSearch;
-    $('callAcceptBtn').onclick=acceptIncomingCall; $('callDeclineBtn').onclick=declineIncomingCall; $('callMicBtn').onclick=toggleCallMic; $('callCameraBtn').onclick=toggleCallCamera; $('callShareBtn').onclick=toggleCallScreen; $('callHangupBtn').onclick=()=>endActiveCall({notify:true}); $('callShareFocusExit').onclick=()=>closeRemoteSharedScreen({exitFullscreen:true}); $('remoteCallVideo').onclick=()=>{if(activeCall?.remoteScreenSharing)void openRemoteSharedScreen();}; $('serverMenu').onclick=openServerMenu; $('serverInviteBtn').onclick=openInvite; $('roleManageBtn').onclick=openRoleManager; $('addTextChannel').onclick=()=>openCreateChannel('text'); $('addVoiceChannel').onclick=()=>openCreateChannel('voice');
+    $('callAcceptBtn').onclick=acceptIncomingCall; $('callDeclineBtn').onclick=declineIncomingCall; $('callMicBtn').onclick=toggleCallMic; $('callCameraBtn').onclick=toggleCallCamera; $('callShareBtn').onclick=toggleCallScreen; $('callSharePauseBtn').onclick=toggleCallScreenPause; $('callHangupBtn').onclick=()=>endActiveCall({notify:true}); $('callShareFocusExit').onclick=()=>closeRemoteSharedScreen({exitFullscreen:true}); $('remoteCallVideo').onclick=()=>{if(activeCall?.remoteScreenSharing)void openRemoteSharedScreen();}; $('serverMenu').onclick=openServerMenu; $('serverInviteBtn').onclick=openInvite; $('roleManageBtn').onclick=openRoleManager; $('addTextChannel').onclick=()=>openCreateChannel('text'); $('addVoiceChannel').onclick=()=>openCreateChannel('voice');
     document.addEventListener('click',closeContextOnOutside); document.addEventListener('click',closeProfilePeekOnOutside); window.addEventListener('resize',hideContext); window.addEventListener('keydown',globalKeys); window.addEventListener('beforeunload',()=>{if(activeCall)endActiveCall({notify:true});if(serverVoiceSession)leaveServerVoiceChannel({notify:true});}); window.addEventListener('focus',()=>{if(socialCloudReady()){startCloudRealtimeSocket();publishPresence();wakeCloudRealtimeSync({snapshot:!cloudRealtimeConnected()});}else if(cloudToken&&typeof navigator!=='undefined'&&navigator.onLine!==false){void ensureCloudSessionReady({force:true});}}); document.addEventListener('visibilitychange',()=>{if(socialCloudReady()){if(document.visibilityState==='visible')startCloudRealtimeSocket();publishPresence();if(document.visibilityState==='visible')wakeCloudRealtimeSync({snapshot:!cloudRealtimeConnected()});}else if(document.visibilityState==='visible'&&cloudToken&&typeof navigator!=='undefined'&&navigator.onLine!==false){void ensureCloudSessionReady({force:true});}}); document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&activeCall?.remoteShareFocused){activeCall.remoteShareFocused=false;updateCallUi();}}); window.addEventListener('online',()=>{cloudOnline=true;cloudRealtimeFailures=0;void ensureCloudSessionReady({force:true}).then(ok=>{if(ok){startCloudRealtimeSocket(true);wakeCloudRealtimeSync({snapshot:true});void flushPendingOutbox();}else scheduleCloudSessionRecovery();});showToast('Conexão restaurada. Sincronizando mensagens...');}); window.addEventListener('offline',()=>{cloudRealtimeFailures=Math.max(1,cloudRealtimeFailures);cloudRealtimeSocketReady=false;showToast('Sem internet. Mensagens novas podem falhar até a conexão voltar.');});
     if(localStorage.getItem(THEME_KEY)) state.theme=localStorage.getItem(THEME_KEY); applyTheme(); renderSavedAccounts();
     backendReadyPromise=initBackend().then(()=>{if(backendToken)startBackendEvents();});
@@ -5288,6 +5288,19 @@
     const incoming=call.direction==='incoming'&&call.status==='ringing';
     $('callAcceptBtn').hidden=!incoming;$('callDeclineBtn').hidden=!incoming;
     $('callMicBtn').hidden=incoming;$('callCameraBtn').hidden=incoming;$('callShareBtn').hidden=incoming;$('callHangupBtn').hidden=incoming;
+    const pauseShareButton=$('callSharePauseBtn');
+    if(pauseShareButton){
+      const canPauseShare=!!call.screenTrack&&!call.nativeScreenSharing&&!call.nativeScreenRequested;
+      pauseShareButton.hidden=incoming||!canPauseShare;
+      pauseShareButton.innerHTML=uiIcon(call.screenPaused?'play':'pause',18);
+      pauseShareButton.title=call.screenPaused?'Retomar transmissão':'Pausar transmissão';
+      pauseShareButton.setAttribute('aria-label',pauseShareButton.title);
+      pauseShareButton.classList.toggle('off',!!call.screenPaused);
+    }
+    const shareButton=$('callShareBtn');
+    shareButton.title=(call.screenTrack||call.nativeScreenSharing||call.nativeScreenRequested)?'Parar transmissão':'Compartilhar tela';
+    shareButton.setAttribute('aria-label',shareButton.title);
+    $('callSubtitle').textContent=call.screenPaused?'Transmissão pausada':(call.screenTrack||call.nativeScreenSharing||call.nativeScreenRequested?'Compartilhando sua tela • Ao vivo':`Chamada privada • ${callKindLabel(call.type)} • WebRTC P2P`);
 
     const remote=$('remoteCallVideo'),remoteAudio=$('remoteCallAudio');
     const remoteScreenTrack=call.remoteScreenTrack&&call.remoteScreenTrack.readyState!=='ended'?call.remoteScreenTrack:null;
@@ -6012,8 +6025,24 @@
       await sender.setParameters(params);
     }catch(err){console.warn('[AzureCall] screen sender params:',err?.message||err);}
   }
+  async function toggleCallScreenPause(){
+    const call=activeCall;
+    if(!call?.screenTrack||call.screenTrack.readyState!=='live')return;
+    const sender=getCallVideoSender(call,'screen');
+    if(!sender?.replaceTrack){showToast('Não foi possível pausar esta transmissão.');return;}
+    const nextPaused=!call.screenPaused;
+    try{
+      await sender.replaceTrack(nextPaused?null:call.screenTrack);
+      call.screenPaused=nextPaused;
+      updateCallUi();
+    }catch(err){
+      console.warn('[AzureCall] screen pause:',err?.message||err);
+      showToast('Não foi possível alterar a transmissão.');
+    }
+  }
   async function stopCallScreenShare(){
     const call=activeCall;if(!call)return;
+    call.screenPaused=false;
     if(call.nativeScreenSharing||call.nativeScreenRequested){stopNativeAndroidScreenShare(call);return;}
     if(!call.screenTrack)return;
     const old=call.screenTrack;call.screenTrack=null;try{old.stop();}catch{}
@@ -6030,7 +6059,7 @@
     if(nativeAndroidScreenSupported()){await startNativeAndroidScreenShare(call);return;}
     try{
       const stream=await requestAzureDisplayMedia();const track=stream.getVideoTracks()[0];if(!track)return;
-      call.screenStream=stream;call.screenTrack=track;
+      call.screenStream=stream;call.screenTrack=track;call.screenPaused=false;
       const prepared=await prepareCallVideoSender(call,track,'screen');
       await tuneScreenSender(prepared.sender);
       const negotiated=await renegotiateScreenShareViaApi(call);
@@ -6038,7 +6067,7 @@
       publishLocalScreenState(call);
       track.onended=()=>{if(activeCall===call)stopCallScreenShare().catch(()=>{});};updateCallUi();
     }catch(err){
-      if(call.screenTrack){try{call.screenTrack.stop();}catch{}call.screenTrack=null;}
+      if(call.screenTrack){try{call.screenTrack.stop();}catch{}call.screenTrack=null;}call.screenPaused=false;
       if(call.screenStream){for(const t of call.screenStream.getTracks())try{t.stop();}catch{}call.screenStream=null;}
       try{await prepareCallVideoSender(call,null,'screen');}catch{}
       if(err?.name!=='NotAllowedError')showToast(err.message||'Não foi possível compartilhar a tela.');
