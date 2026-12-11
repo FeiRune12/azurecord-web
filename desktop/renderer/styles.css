@@ -2378,3 +2378,13 @@ button .ui-icon,.home-empty-icon .ui-icon,.app-card .ui-icon,.poll-question .ui-
   .mascot-row .role-chip{margin:0!important}
   .lumen-mascot-row{background:linear-gradient(90deg,rgba(139,92,255,.08),var(--panel-2) 58%)!important}
 }
+
+
+/* Azurecord 4.0 — controles claros de transmissão */
+.call-share-pause{border-radius:14px;width:48px;height:42px;background:#26384d;border-color:rgba(120,185,255,.2)}
+.call-share-pause:hover{background:#304b68}
+.call-share-pause.off{background:#174f82;color:#fff}
+.call-share-pause[hidden]{display:none!important}
+#callShareBtn[title="Parar transmissão"]{background:#63313a;border-color:rgba(255,130,145,.25)}
+#callShareBtn[title="Parar transmissão"]:hover{background:#7a3945}
+@media(max-width:720px){.azure-call-actions{gap:7px;flex-wrap:wrap}.call-share-pause{width:43px;height:43px}}
