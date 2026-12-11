@@ -2411,3 +2411,13 @@ button .ui-icon,.home-empty-icon .ui-icon,.app-card .ui-icon,.poll-question .ui-
 .profile-activity-card{margin:10px 16px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(8,15,26,.62);display:grid;gap:4px}
 .profile-activity-card strong{font-size:14px;color:var(--text)}
 .profile-activity-card span{font-size:12px;color:var(--muted)}
+
+
+/* Azurecord 4.0 — controles claros de transmissão */
+.call-share-pause{border-radius:14px;width:48px;height:42px;background:#26384d;border-color:rgba(120,185,255,.2)}
+.call-share-pause:hover{background:#304b68}
+.call-share-pause.off{background:#174f82;color:#fff}
+.call-share-pause[hidden]{display:none!important}
+#callShareBtn[title="Parar transmissão"]{background:#63313a;border-color:rgba(255,130,145,.25)}
+#callShareBtn[title="Parar transmissão"]:hover{background:#7a3945}
+@media(max-width:720px){.azure-call-actions{gap:7px;flex-wrap:wrap}.call-share-pause{width:43px;height:43px}}
